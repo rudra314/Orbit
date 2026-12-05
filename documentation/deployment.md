@@ -62,7 +62,11 @@ instead — the result is identical.
 
    Never set `DEMO_AUTH_EMAIL` on a deployed environment — it is a local-only
    sandbox bypass and is not present in committed code.
-4. Deploy. The build fetches Geist from Google Fonts at build time; a sandbox
+4. Deploy. `package.json` sets `prisma.schema` and a `postinstall` of
+   `prisma generate`, because the schema lives at the non-default path
+   `prisma/orbit-schema-v3.prisma` — without them Vercel never generates the
+   client and the build fails with "@prisma/client did not initialize yet".
+   The build fetches Geist from Google Fonts at build time; a sandbox
    without that network access fails the build on fonts alone — Vercel has it.
 
 ## 4. Demo data
