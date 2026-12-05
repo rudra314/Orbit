@@ -2,6 +2,11 @@ import { PrismaClient, StatusCategory } from "@prisma/client";
 
 const prisma = new PrismaClient();
 
+// The address the first admin signs in with (magic link — it must be a real,
+// readable inbox). Override with SEED_ADMIN_EMAIL for any deployment that is
+// not the original Innominds pilot.
+const ADMIN_EMAIL = process.env.SEED_ADMIN_EMAIL ?? "raghuram@innominds.com";
+
 // The default board columns applied to a new project's first workflow.
 // The setup wizard (Step 3) uses the same set — keep them in sync.
 const DEFAULT_WORKFLOW_STATUSES: {
@@ -30,10 +35,10 @@ async function main() {
 
   // 2. Admin user
   const admin = await prisma.user.upsert({
-    where: { email: "raghuram@innominds.com" },
+    where: { email: ADMIN_EMAIL },
     update: {},
     create: {
-      email: "raghuram@innominds.com",
+      email: ADMIN_EMAIL,
       name: "Raghuram",
       provider: "magic_link",
     },

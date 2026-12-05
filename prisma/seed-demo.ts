@@ -12,6 +12,9 @@ import { PrismaClient, StatusCategory, Discipline, Prisma } from "@prisma/client
 const prisma = new PrismaClient();
 
 const PROJECT_KEY = "ACP";
+
+// Same setting as seed.ts, so the demo project's PM is whoever actually signs in.
+const PM_EMAIL = process.env.SEED_ADMIN_EMAIL ?? "raghuram@innominds.com";
 const DAY = 86_400_000;
 
 // UTC midnight of the server's current local calendar date — the same
@@ -30,7 +33,7 @@ const WORKFLOW: { name: string; category: StatusCategory; color: string }[] = [
 ];
 
 const TEAM = [
-  { email: "raghuram@innominds.com", name: "Raghuram", role: "PM", discipline: "DELIVERY" },
+  { email: PM_EMAIL, name: "Raghuram", role: "PM", discipline: "DELIVERY" },
   { email: "priya.reddy@innominds.com", name: "Priya Reddy", role: "LEAD", discipline: "DEVELOPMENT" },
   { email: "arjun.kumar@innominds.com", name: "Arjun Kumar", role: "CONTRIBUTOR", discipline: "DEVELOPMENT" },
   { email: "sneha.menon@innominds.com", name: "Sneha Menon", role: "CONTRIBUTOR", discipline: "QE" },
@@ -162,7 +165,7 @@ async function main() {
       create: { orgId: org.id, userId: u.id, role: m.role === "PM" ? "OWNER" : "MEMBER" },
     });
   }
-  const pmId = users["raghuram@innominds.com"];
+  const pmId = users[PM_EMAIL];
 
   // --- project ------------------------------------------------------------
   const project = await prisma.project.upsert({
@@ -410,7 +413,7 @@ async function main() {
   // --- comments -----------------------------------------------------------
   const comments = [
     { item: 5, author: "arjun.kumar@innominds.com", body: "OIDC discovery and the callback are working against the Acme sandbox tenant. Token storage and refresh are next." },
-    { item: 5, author: "raghuram@innominds.com", body: "Good progress. Please make sure the not-authorised path has copy Acme support can actually act on." },
+    { item: 5, author: PM_EMAIL, body: "Good progress. Please make sure the not-authorised path has copy Acme support can actually act on." },
     { item: 7, author: "priya.reddy@innominds.com", body: "Reproduced once under load — looks like two refreshes racing. Need a staging slot to confirm." },
     { item: 9, author: "sneha.menon@innominds.com", body: "Multi-currency invoices are the risky case here; I've added ACP-12 for the rounding issue." },
   ];
