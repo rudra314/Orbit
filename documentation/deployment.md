@@ -35,6 +35,8 @@ npm install
 npm run db:generate
 npx dotenv -e .env.local -- npx prisma migrate deploy \
   --schema prisma/orbit-schema-v3.prisma
+# Set SEED_ADMIN_EMAIL first (in .env.local) to the inbox you will sign in with
+# — magic links go there. It defaults to the original Innominds pilot admin.
 npm run db:seed        # org, admin user, ORB project, default statuses
 npm run db:seed:demo   # the ACP demo project (see §4)
 ```
