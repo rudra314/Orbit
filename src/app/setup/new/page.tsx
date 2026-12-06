@@ -17,8 +17,6 @@ type Discipline =
   | "ARCHITECTURE"
   | "DELIVERY"
   | "OTHER";
-type AiMode = "DISABLED" | "LOCAL_MODEL" | "CLOUD_API";
-type ApprovalRule = "PM_APPROVAL" | "PM_OR_LEAD_APPROVAL" | "ANY_REVIEWER";
 type StartOption = "blank" | "import" | "paste";
 
 const ACCENT_SWATCHES = [
@@ -44,7 +42,7 @@ const DISCIPLINES: Discipline[] = [
   "OTHER",
 ];
 
-const STEPS = ["Basics", "Team", "Workflow", "AI Config", "Start"];
+const STEPS = ["Basics", "Team", "Workflow", "AI", "Start"];
 
 function keyFromName(name: string) {
   const letters = name.replace(/[^A-Za-z0-9 ]/g, "").trim().split(/\s+/);
@@ -81,11 +79,9 @@ export default function NewProjectWizard() {
     DEFAULT_WORKFLOW_STATUSES.map((s) => ({ ...s })),
   );
 
-  // Step 4
-  const [aiMode, setAiMode] = useState<AiMode>("DISABLED");
-  const [provider, setProvider] = useState("");
-  const [model, setModel] = useState("");
-  const [approvalRule, setApprovalRule] = useState<ApprovalRule>("PM_APPROVAL");
+  // Step 4 — AI is a single on/off toggle. The only wired provider is Claude
+  // (Anthropic) and approval is always PM/LEAD; richer config lands in Phase 2.
+  const [aiEnabled, setAiEnabled] = useState(false);
 
   // Step 5
   const [startOption, setStartOption] = useState<StartOption>("blank");
@@ -129,10 +125,10 @@ export default function NewProjectWizard() {
           invites: cleanInvites,
           workflowStatuses: columns,
           ai: {
-            aiMode,
-            provider: aiMode === "DISABLED" ? null : provider || null,
-            model: aiMode === "DISABLED" ? null : model || null,
-            approvalRule,
+            aiMode: aiEnabled ? "CLOUD_API" : "DISABLED",
+            provider: aiEnabled ? "anthropic" : null,
+            model: null,
+            approvalRule: "PM_OR_LEAD_APPROVAL",
           },
         }),
       });
@@ -402,77 +398,33 @@ export default function NewProjectWizard() {
 
           {step === 3 && (
             <Step
-              title="AI configuration"
+              title="AI assistance"
               subtitle="AI output is always a draft until a human approves it."
             >
-              <Field label="AI mode">
-                <div className="flex flex-wrap gap-2">
-                  {(
-                    [
-                      ["DISABLED", "Disabled"],
-                      ["LOCAL_MODEL", "Local model"],
-                      ["CLOUD_API", "Cloud API"],
-                    ] as [AiMode, string][]
-                  ).map(([value, label]) => (
-                    <button
-                      key={value}
-                      type="button"
-                      onClick={() => setAiMode(value)}
-                      className={`rounded-md border px-3 py-2 text-sm ${
-                        aiMode === value
-                          ? "border-primary bg-primary/10 text-foreground"
-                          : "border-border text-muted-foreground"
-                      }`}
-                    >
-                      {label}
-                    </button>
-                  ))}
+              <Field label="Enable AI assistance">
+                <div className="flex gap-2">
+                  {([[true, "On"], [false, "Off"]] as [boolean, string][]).map(
+                    ([value, label]) => (
+                      <button
+                        key={label}
+                        type="button"
+                        onClick={() => setAiEnabled(value)}
+                        className={`rounded-md border px-5 py-2 text-sm ${
+                          aiEnabled === value
+                            ? "border-primary bg-primary/10 text-foreground"
+                            : "border-border text-muted-foreground"
+                        }`}
+                      >
+                        {label}
+                      </button>
+                    ),
+                  )}
                 </div>
               </Field>
-
-              {aiMode !== "DISABLED" && (
-                <>
-                  <Field
-                    label="Provider"
-                    hint={
-                      aiMode === "LOCAL_MODEL"
-                        ? "e.g. ollama"
-                        : "e.g. anthropic, openai_compatible"
-                    }
-                  >
-                    <input
-                      value={provider}
-                      onChange={(e) => setProvider(e.target.value)}
-                      placeholder={aiMode === "LOCAL_MODEL" ? "ollama" : "anthropic"}
-                      className={inputCls}
-                    />
-                  </Field>
-                  <Field label="Model">
-                    <input
-                      value={model}
-                      onChange={(e) => setModel(e.target.value)}
-                      placeholder={
-                        aiMode === "LOCAL_MODEL"
-                          ? "llama3.3:70b"
-                          : "claude-sonnet-4-6"
-                      }
-                      className={inputCls}
-                    />
-                  </Field>
-                </>
-              )}
-
-              <Field label="Approval rule">
-                <select
-                  value={approvalRule}
-                  onChange={(e) => setApprovalRule(e.target.value as ApprovalRule)}
-                  className={`${selectCls} w-full`}
-                >
-                  <option value="PM_APPROVAL">PM only</option>
-                  <option value="PM_OR_LEAD_APPROVAL">PM or Lead</option>
-                  <option value="ANY_REVIEWER">Any reviewer</option>
-                </select>
-              </Field>
+              <p className="rounded-md border border-border bg-muted/40 px-3 py-2 text-sm text-muted-foreground">
+                Currently uses Claude (Anthropic). Per-project providers and
+                custom approval rules coming in Phase 2.
+              </p>
             </Step>
           )}
 

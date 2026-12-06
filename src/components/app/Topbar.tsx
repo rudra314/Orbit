@@ -4,9 +4,34 @@ import { usePathname } from "next/navigation";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { NotificationBell } from "@/components/notifications/NotificationBell";
 
+// Maps the route slug (everything after the /[projectKey]/ segment) to a
+// human title. Falls back to title-casing the last segment for anything unlisted.
+const TITLE_BY_SLUG: Record<string, string> = {
+  board: "Board",
+  backlog: "Backlog",
+  sprints: "Sprints",
+  "ai-review": "AI Review",
+  deliverables: "Deliverables",
+  reports: "Reports",
+  pulse: "Daily Pulse",
+  "pulse/digest": "Team Digest",
+  dashboard: "Dashboard",
+  activity: "Activity",
+  audit: "Audit",
+  settings: "Settings",
+  "settings/ai": "AI Settings",
+  "settings/team": "Team Settings",
+};
+
 function titleFromPath(pathname: string) {
-  const last = pathname.split("/").filter(Boolean).pop() ?? "";
-  return last.charAt(0).toUpperCase() + last.slice(1);
+  const [, ...rest] = pathname.split("/").filter(Boolean); // drop the projectKey
+  const slug = rest.join("/");
+  if (TITLE_BY_SLUG[slug]) return TITLE_BY_SLUG[slug];
+  const last = rest[rest.length - 1] ?? "";
+  return last
+    .split("-")
+    .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+    .join(" ");
 }
 
 export function Topbar({ user }: { user: { name: string; email: string } }) {

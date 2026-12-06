@@ -22,6 +22,10 @@ export default async function DashboardPage({
   }
 
   return (
-    <DashboardClient projectId={data.project.id} initialData={data.data} />
+    <DashboardClient
+      projectId={data.project.id}
+      projectKey={projectKey}
+      initialData={data.data}
+    />
   );
 }
