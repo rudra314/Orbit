@@ -15,6 +15,8 @@ export const SECTION_LABELS: Record<string, string> = {
   pulse: "Daily Pulse",
   audit: "Audit",
   settings: "Settings",
+  "settings/ai": "AI Settings",
+  "settings/team": "Team Settings",
 };
 
 // Falls back to title-casing an unknown slug ("foo-bar" → "Foo bar") so a

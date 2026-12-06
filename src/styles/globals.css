@@ -7,16 +7,20 @@
    Orbit design tokens. UI must read these custom properties — never
    hardcode hex in components. (Per-org/project accent colors stored
    in the DB are data and are applied via inline style at runtime.)
+
+   Neutrals carry a slight cool/slate bias so every grey relates back
+   to the navy sidebar and the teal-green brand — greys that read as
+   chosen rather than default.
 ----------------------------------------------------------------- */
 :root {
   --background: #ffffff;
-  --foreground: #18212f;
+  --foreground: #0f1b2d;
   --card: #ffffff;
-  --card-foreground: #18212f;
-  --muted: #f4f5f7;
-  --muted-foreground: #5e6c84;
-  --border: #e3e6ea;
-  --input: #e3e6ea;
+  --card-foreground: #0f1b2d;
+  --muted: #f3f6fa;
+  --muted-foreground: #5b6b82;
+  --border: #e4e8f0;
+  --input: #dfe4ee;
   --ring: #0f6e56;
 
   --primary: #0f6e56;
@@ -34,23 +38,23 @@
 }
 
 .dark {
-  --background: #0b0f14;
+  --background: #0a0e13;
   --foreground: #e6edf3;
-  --card: #131820;
+  --card: #121821;
   --card-foreground: #e6edf3;
-  --muted: #1a212b;
+  --muted: #19202a;
   --muted-foreground: #8b98a8;
-  --border: #232b36;
-  --input: #232b36;
+  --border: #232c38;
+  --input: #232c38;
   --ring: #2bb894;
 
   --primary: #2bb894;
-  --primary-foreground: #07120e;
+  --primary-foreground: #06120e;
 
-  --sidebar: #080c11;
+  --sidebar: #070b10;
   --sidebar-foreground: #c7d2e0;
   --sidebar-muted: #6b7a8d;
-  --sidebar-active: #161d27;
+  --sidebar-active: #151d27;
   --sidebar-border: #1c242f;
 }
 
@@ -83,22 +87,19 @@ body {
   background: var(--background);
   color: var(--foreground);
   font-family: var(--font-sans), Arial, Helvetica, sans-serif;
+  /* Crisper type on retina/hi-dpi displays. */
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
 }
 
-/* Brief shake on an invalid board drop (e.g. skipping a column). */
-@keyframes shake {
-  10%, 90% { transform: translateX(-1px); }
-  20%, 80% { transform: translateX(2px); }
-  30%, 50%, 70% { transform: translateX(-4px); }
-  40%, 60% { transform: translateX(4px); }
+/* Brand-tinted text selection. */
+::selection {
+  background: color-mix(in srgb, var(--primary) 22%, transparent);
 }
 
-.shake {
-  animation: shake 0.4s ease-in-out;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .shake {
-    animation: none;
-  }
+/* A single, consistent keyboard-focus ring across the app. */
+:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
 }

@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
 import type { DashboardData } from "@/services/dashboardService";
 import type { WorkItemType, Severity, ProjectType } from "@prisma/client";
 
@@ -52,9 +53,11 @@ function projectTypeLabel(t: ProjectType) {
 
 export function DashboardClient({
   projectId,
+  projectKey,
   initialData,
 }: {
   projectId: string;
+  projectKey: string;
   initialData: DashboardData;
 }) {
   const [data, setData] = useState<DashboardData>(initialData);
@@ -158,7 +161,10 @@ export function DashboardClient({
               <span className="ml-1 text-sm text-muted-foreground">days left</span>
             )}
           </KeyCard>
-          <KeyCard label="Open blockers">
+          <KeyCard
+            label="Open blockers"
+            href={k.openBlockers > 0 ? `/${projectKey}/board?blocked=true` : undefined}
+          >
             <span
               className={`text-2xl font-semibold ${k.openBlockers > 0 ? "text-danger" : "text-foreground"}`}
             >
@@ -334,14 +340,33 @@ export function DashboardClient({
 
 // --- presentational helpers -----------------------------------------------
 
-function KeyCard({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div className="rounded-md border border-border bg-card p-4">
+function KeyCard({
+  label,
+  href,
+  children,
+}: {
+  label: string;
+  href?: string;
+  children: React.ReactNode;
+}) {
+  const inner = (
+    <>
       <div className="text-[11px] uppercase tracking-wide text-muted-foreground">
         {label}
       </div>
       <div className="mt-1.5">{children}</div>
-    </div>
+    </>
+  );
+  const base = "block rounded-md border border-border bg-card p-4";
+  return href ? (
+    <Link
+      href={href}
+      className={`${base} transition-colors hover:border-primary/40 hover:bg-muted/40`}
+    >
+      {inner}
+    </Link>
+  ) : (
+    <div className={base}>{inner}</div>
   );
 }
 
