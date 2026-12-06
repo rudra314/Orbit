@@ -5,24 +5,43 @@ import { usePathname, useRouter } from "next/navigation";
 import { OrbitMark } from "@/components/OrbitMark";
 import { sectionLabel } from "@/lib/sections";
 
-// [slug, icon] — icon shows in the collapsed (icon-only) rail below xl.
-// Labels come from src/lib/sections.ts, shared with the topbar heading.
-const NAV = [
-  ["board", "▦"],
-  ["backlog", "☰"],
-  ["sprints", "▻"],
-  ["ai-review", "✦"],
-  ["deliverables", "📦"],
-  // "documents" (SOW upload + parsing) is deliberately out of v1 — requirements
-  // are pasted straight into the AI generate modal. Re-add when it ships.
-  ["reports", "📊"],
-  ["pulse/digest", "👥"],
-  ["dashboard", "📈"],
-  ["activity", "🕒"],
-  ["pulse", "📋"],
-  ["audit", "🛡"],
-  ["settings", "⚙"],
-] as const;
+// Grouped navigation. Each item is [slug, icon] — the icon shows in the
+// collapsed (icon-only) rail below xl. Labels come from src/lib/sections.ts,
+// shared with the topbar heading. Order reflects actual daily usage.
+// The "Manage" group is only shown to PM/LEAD (see canManage below).
+type NavItem = readonly [slug: string, icon: string];
+type NavGroup = { heading: string; managerOnly?: boolean; items: readonly NavItem[] };
+
+const NAV_GROUPS: readonly NavGroup[] = [
+  {
+    heading: "Work daily",
+    items: [
+      ["board", "▦"],
+      ["pulse", "📋"],
+      ["backlog", "☰"],
+      ["sprints", "▻"],
+    ],
+  },
+  {
+    heading: "Track",
+    items: [
+      ["pulse/digest", "👥"],
+      ["dashboard", "📈"],
+      ["reports", "📊"],
+      ["activity", "🕒"],
+    ],
+  },
+  {
+    heading: "Manage",
+    managerOnly: true,
+    items: [
+      ["ai-review", "✦"],
+      ["deliverables", "📦"],
+      ["audit", "🛡"],
+      ["settings", "⚙"],
+    ],
+  },
+];
 
 const PULSE_DOT_COLOR: Record<"submitted" | "pending" | "overdue", string | null> = {
   submitted: "#00875A",
@@ -33,15 +52,18 @@ const PULSE_DOT_COLOR: Record<"submitted" | "pending" | "overdue", string | null
 export function Sidebar({
   projects,
   currentKey,
+  role,
   pulseStatus,
 }: {
   projects: { key: string; name: string; accentColor: string }[];
   currentKey: string;
+  role: string;
   pulseStatus?: "submitted" | "pending" | "overdue";
 }) {
   const pathname = usePathname();
   const router = useRouter();
   const current = projects.find((p) => p.key === currentKey);
+  const canManage = role === "PM" || role === "LEAD";
 
   return (
     // Collapses to an icon-only rail below 1280px (xl); full width at xl+.
@@ -71,43 +93,50 @@ export function Sidebar({
         </select>
       </div>
 
-      <nav className="flex-1 space-y-0.5 overflow-y-auto px-3">
-        {NAV.map(([slug, icon]) => {
-          const label = sectionLabel(slug);
-          const href = `/${currentKey}/${slug}`;
-          const active = pathname === href;
-          return (
-            <Link
-              key={slug}
-              href={href}
-              title={label}
-              className={`flex items-center gap-2 rounded-md px-3 py-2 text-sm max-xl:justify-center ${
-                active
-                  ? "bg-sidebar-active font-medium text-sidebar-foreground"
-                  : "text-sidebar-muted hover:bg-sidebar-active hover:text-sidebar-foreground"
-              }`}
-            >
-              <span className="relative text-base leading-none xl:hidden" aria-hidden>
-                {icon}
-                {slug === "pulse" && pulseStatus && PULSE_DOT_COLOR[pulseStatus] && (
-                  <span
-                    className="absolute -right-1 -top-1 h-2 w-2 rounded-full"
-                    style={{ backgroundColor: PULSE_DOT_COLOR[pulseStatus]! }}
-                  />
-                )}
-              </span>
-              <span className="hidden items-center gap-1.5 xl:flex">
-                {label}
-                {slug === "pulse" && pulseStatus && PULSE_DOT_COLOR[pulseStatus] && (
-                  <span
-                    className="h-2 w-2 rounded-full"
-                    style={{ backgroundColor: PULSE_DOT_COLOR[pulseStatus]! }}
-                  />
-                )}
-              </span>
-            </Link>
-          );
-        })}
+      <nav className="flex-1 space-y-4 overflow-y-auto px-3 py-1">
+        {NAV_GROUPS.filter((g) => !g.managerOnly || canManage).map((group) => (
+          <div key={group.heading} className="space-y-0.5">
+            <p className="px-3 pb-1 text-[10px] font-semibold uppercase tracking-wider text-sidebar-muted max-xl:sr-only">
+              {group.heading}
+            </p>
+            {group.items.map(([slug, icon]) => {
+              const label = sectionLabel(slug);
+              const href = `/${currentKey}/${slug}`;
+              const active = pathname === href;
+              return (
+                <Link
+                  key={slug}
+                  href={href}
+                  title={label}
+                  className={`flex items-center gap-2 rounded-md px-3 py-2 text-sm max-xl:justify-center ${
+                    active
+                      ? "bg-sidebar-active font-medium text-sidebar-foreground"
+                      : "text-sidebar-muted hover:bg-sidebar-active hover:text-sidebar-foreground"
+                  }`}
+                >
+                  <span className="relative text-base leading-none xl:hidden" aria-hidden>
+                    {icon}
+                    {slug === "pulse" && pulseStatus && PULSE_DOT_COLOR[pulseStatus] && (
+                      <span
+                        className="absolute -right-1 -top-1 h-2 w-2 rounded-full"
+                        style={{ backgroundColor: PULSE_DOT_COLOR[pulseStatus]! }}
+                      />
+                    )}
+                  </span>
+                  <span className="hidden items-center gap-1.5 xl:flex">
+                    {label}
+                    {slug === "pulse" && pulseStatus && PULSE_DOT_COLOR[pulseStatus] && (
+                      <span
+                        className="h-2 w-2 rounded-full"
+                        style={{ backgroundColor: PULSE_DOT_COLOR[pulseStatus]! }}
+                      />
+                    )}
+                  </span>
+                </Link>
+              );
+            })}
+          </div>
+        ))}
       </nav>
 
       {current && (

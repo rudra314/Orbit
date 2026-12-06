@@ -13,13 +13,11 @@ import { WorkItemCard } from "./WorkItemCard";
 export function DraggableCard({
   item,
   canEdit,
-  shaking,
   onClick,
   onLinkClick,
 }: {
   item: BoardItem;
   canEdit: boolean;
-  shaking: boolean;
   onClick: () => void;
   onLinkClick: () => void;
 }) {
@@ -33,7 +31,6 @@ export function DraggableCard({
       ref={setNodeRef}
       {...attributes}
       {...listeners}
-      className={shaking ? "shake" : undefined}
       style={{ opacity: isDragging ? 0.4 : 1 }}
     >
       <WorkItemCard item={item} onClick={onClick} onLinkClick={onLinkClick} />

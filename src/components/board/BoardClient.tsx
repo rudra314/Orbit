@@ -34,29 +34,43 @@ const DraggableCard = dynamic(
   { ssr: false },
 );
 import { WorkItemDetail } from "./WorkItemDetail";
+import { GenerateModal } from "@/components/ai/GenerateModal";
 
 export function BoardClient({ data }: { data: BoardData }) {
-  const { project, columns, members, sprints, currentUserId, canEdit } = data;
+  const { project, columns, members, sprints, currentUserId, canEdit, canUseAi, aiEnabled, aiModelLabel } =
+    data;
+
+  const searchParams = useSearchParams();
 
   const [items, setItems] = useState<BoardItem[]>(data.items);
-  // Default the board to the active sprint, if there is one.
-  const [filters, setFilters] = useState<Filters>(() => {
+  // Initial filters: default to the active sprint, plus blockedOnly when
+  // arriving via a ?blocked=true deep link (e.g. the dashboard's Open blockers
+  // card). Persisted filters are restored from localStorage in the effect below
+  // — that has to run client-side, so it can't be part of this initializer.
+  const [filters, setFiltersState] = useState<Filters>(() => {
     const active = data.sprints.find((s) => s.status === "ACTIVE");
-    return active ? { ...DEFAULT_FILTERS, sprintId: active.id } : DEFAULT_FILTERS;
+    const base = active ? { ...DEFAULT_FILTERS, sprintId: active.id } : DEFAULT_FILTERS;
+    return searchParams.get("blocked") === "true" ? { ...base, blockedOnly: true } : base;
   });
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [detailTab, setDetailTab] = useState<"details" | "links">("details");
   const [quickAddCol, setQuickAddCol] = useState<string | null>(null);
   const [activeId, setActiveId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [shakeId, setShakeId] = useState<string | null>(null);
+  const [showGenerate, setShowGenerate] = useState(false);
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
   );
 
+  // The FilterBar calls this wrapper instead of the raw setter so every change
+  // is persisted per project (FIX 8).
+  function setFilters(next: Filters) {
+    setFiltersState(next);
+    writeStoredFilters(project.key, next);
+  }
+
   // Deep link from the project Activity feed (?item=<id>) opens that item's panel.
-  const searchParams = useSearchParams();
   useEffect(() => {
     const itemId = searchParams.get("item");
     if (itemId && data.items.some((i) => i.id === itemId)) {
@@ -64,6 +78,23 @@ export function BoardClient({ data }: { data: BoardData }) {
       setSelectedId(itemId);
     }
     // Run once on mount for the incoming deep link.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Restore persisted filters on mount. A ?blocked=true deep link still wins,
+  // so the dashboard link always lands on the blocked view.
+  useEffect(() => {
+    const stored = readStoredFilters(project.key);
+    if (stored) {
+      // localStorage is client-only, so this restore has to happen on mount
+      // rather than in the SSR-safe useState initializer above.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setFiltersState(
+        searchParams.get("blocked") === "true"
+          ? { ...stored, blockedOnly: true }
+          : stored,
+      );
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -210,18 +241,8 @@ export function BoardClient({ data }: { data: BoardData }) {
     const item = items.find((i) => i.id === itemId);
     if (!item || item.statusId === toStatusId) return;
 
-    // A card may move any number of steps left, but only one step right —
-    // forward progress has to pass through each column. `columns` is already
-    // ordered by displayOrder.
-    const fromIndex = columns.findIndex((c) => c.id === item.statusId);
-    const toIndex = columns.findIndex((c) => c.id === toStatusId);
-    if (fromIndex !== -1 && toIndex !== -1 && toIndex > fromIndex + 1) {
-      setShakeId(itemId);
-      setTimeout(() => setShakeId(null), 400);
-      flash("Cards can only move forward one column at a time.");
-      return;
-    }
-
+    // Cards may move to any column in either direction. A failed API call rolls
+    // the card back to its original column (see handleMove).
     handleMove(itemId, toStatusId);
   }
 
@@ -242,15 +263,45 @@ export function BoardClient({ data }: { data: BoardData }) {
       >
         {visibleItems.length === 0 ? (
           <div className="flex flex-1 flex-col items-center justify-center gap-3 p-8 text-center">
-            <p className="max-w-sm text-sm text-muted-foreground">
-              No items in this sprint. Go to backlog to add stories to this sprint.
-            </p>
-            <Link
-              href={`/${project.key}/backlog`}
-              className="rounded-md border border-border px-3 py-1.5 text-sm font-medium text-foreground hover:bg-muted"
-            >
-              Go to backlog
-            </Link>
+            {items.length === 0 ? (
+              // No work items exist in the project at all.
+              <>
+                <p className="max-w-sm text-sm text-muted-foreground">
+                  No work items yet. Add stories in the backlog, or generate a
+                  backlog from your requirements.
+                </p>
+                <div className="flex items-center gap-2">
+                  {canUseAi && aiEnabled && (
+                    <button
+                      onClick={() => setShowGenerate(true)}
+                      className="rounded-md bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground hover:opacity-90"
+                    >
+                      Generate with AI
+                    </button>
+                  )}
+                  <Link
+                    href={`/${project.key}/backlog`}
+                    className="rounded-md border border-border px-3 py-1.5 text-sm font-medium text-foreground hover:bg-muted"
+                  >
+                    Go to backlog
+                  </Link>
+                </div>
+              </>
+            ) : (
+              // Items exist, but none match the current sprint/filter.
+              <>
+                <p className="max-w-sm text-sm text-muted-foreground">
+                  No items in this sprint. Go to backlog to add stories to this
+                  sprint.
+                </p>
+                <Link
+                  href={`/${project.key}/backlog`}
+                  className="rounded-md border border-border px-3 py-1.5 text-sm font-medium text-foreground hover:bg-muted"
+                >
+                  Go to backlog
+                </Link>
+              </>
+            )}
           </div>
         ) : (
           <div className="flex flex-1 gap-3 overflow-x-auto p-4">
@@ -266,7 +317,6 @@ export function BoardClient({ data }: { data: BoardData }) {
                 onCreate={(input) => handleCreate(col.id, input)}
                 members={members}
                 stories={stories}
-                shakeId={shakeId}
                 onCardClick={(id) => openDetail(id, "details")}
                 onLinkClick={(id) => openDetail(id, "links")}
               />
@@ -297,6 +347,16 @@ export function BoardClient({ data }: { data: BoardData }) {
         />
       )}
 
+      {showGenerate && (
+        <GenerateModal
+          projectId={project.id}
+          aiEnabled={aiEnabled}
+          modelLabel={aiModelLabel}
+          onClose={() => setShowGenerate(false)}
+          onApproved={() => window.location.reload()}
+        />
+      )}
+
       {error && (
         <div className="fixed bottom-4 left-1/2 z-50 -translate-x-1/2 rounded-md bg-danger px-4 py-2 text-sm text-white shadow-lg">
           {error}
@@ -304,6 +364,32 @@ export function BoardClient({ data }: { data: BoardData }) {
       )}
     </div>
   );
+}
+
+// --- Filter persistence (FIX 8) ---------------------------------------
+
+const filterStorageKey = (projectKey: string) => `orbit-board-filters-${projectKey}`;
+
+function readStoredFilters(projectKey: string): Filters | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = window.localStorage.getItem(filterStorageKey(projectKey));
+    if (!raw) return null;
+    // Merge onto defaults so a stored value from an older filter shape can't
+    // leave a field undefined.
+    return { ...DEFAULT_FILTERS, ...JSON.parse(raw) };
+  } catch {
+    return null;
+  }
+}
+
+function writeStoredFilters(projectKey: string, filters: Filters) {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(filterStorageKey(projectKey), JSON.stringify(filters));
+  } catch {
+    // Ignore quota / disabled-storage errors — persistence is best-effort.
+  }
 }
 
 function Column({
@@ -316,7 +402,6 @@ function Column({
   onCreate,
   members,
   stories,
-  shakeId,
   onCardClick,
   onLinkClick,
 }: {
@@ -334,7 +419,6 @@ function Column({
   }) => Promise<void>;
   members: BoardMember[];
   stories: { id: string; itemKey: string; title: string }[];
-  shakeId: string | null;
   onCardClick: (id: string) => void;
   onLinkClick: (id: string) => void;
 }) {
@@ -379,7 +463,6 @@ function Column({
             key={item.id}
             item={item}
             canEdit={canEdit}
-            shaking={shakeId === item.id}
             onClick={() => onCardClick(item.id)}
             onLinkClick={() => onLinkClick(item.id)}
           />

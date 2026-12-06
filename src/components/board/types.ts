@@ -150,4 +150,7 @@ export type BoardData = {
   sprints: BoardSprint[];
   currentUserId: string;
   canEdit: boolean;
+  canUseAi: boolean;
+  aiEnabled: boolean;
+  aiModelLabel: string;
 };
