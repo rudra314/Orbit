@@ -38,7 +38,7 @@ A reviewer skimming only `src/app/api/v1/**/route.ts` will see nothing — every
 
 ## Trust boundaries
 
-- **Browser ↔ Next.js server**: standard same-origin fetch; Supabase session cookie is httpOnly, not readable by JS. Only `NEXT_PUBLIC_SUPABASE_URL` / `NEXT_PUBLIC_SUPABASE_ANON_KEY` cross to the browser deliberately (Supabase's public-anon-key model, safe under Supabase's own auth).
+- **Browser ↔ Next.js server**: standard same-origin fetch; Supabase session cookie is httpOnly, not readable by JS. Only `NEXT_PUBLIC_SUPABASE_URL` / `NEXT_PUBLIC_SUPABASE_ANON_KEY` cross to the browser deliberately (Supabase's public-anon-key model). That model is only safe because RLS is enabled with no policies on every `public` table — see `permissions.md`; without it the anon key would reach the tables through Supabase's REST API.
 - **`/api/v1/**`is explicitly excluded from middleware's redirect** (a `fetch` can't follow an HTML redirect). Every handler in `src/api/v1/*.ts` self-enforces via `getAuthedUser()` — confirmed present in all 19 handler files, no route found that skips it. See `permissions.md` for the authorization layer underneath.
 - **Server → Anthropic API**: outbound only, server-side `ANTHROPIC_API_KEY`, never reaches the client. See `automation.md`.
 - **Server → Supabase Admin (service-role)**: used only for sending invite emails (`src/lib/supabase/admin.ts`); degrades to a no-op (logs a warning) if `SUPABASE_SERVICE_ROLE_KEY` is unset, which it currently is in `.env.local` — invite emails are silently disabled in this environment today. See `emails.md`.

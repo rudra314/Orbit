@@ -14,7 +14,7 @@ Scope is always derived from the DB, never from the session token: every `permis
 
 Authorization is enforced exclusively in **`src/services/permissionService.ts`**, called from the service layer (never from `src/api/v1/*.ts` route handlers directly, and never from `src/app/**`). API handlers only check *authentication* (`getAuthedUser()` → 401); services check *authorization* (`permissionService.assert*()` → throws `PermissionError` → mapped to 403 by the handler). This means a bug that skips calling a service function bypasses authorization — reviewed and no such gap was found (see Resource × Operation matrix below, "coverage" column).
 
-There is no row-level security (RLS) in Postgres — Supabase RLS is not used for the application's own tables (only relevant to Supabase's own `auth.users`). All authorization is code-enforced in `permissionService`.
+All application authorization is code-enforced in `permissionService`; Postgres row-level security is **not** how Orbit decides who may do what. RLS is nonetheless enabled on every `public` table with **no policies** (migration `20261207140000_enable_rls_deny_all`), as a deny-all backstop: Supabase exposes `public` tables through its own REST API, which accepts the browser-visible anon key, so without it that key would grant direct read/write to every table. Orbit is unaffected because Prisma connects as the table owner, which bypasses RLS. **Any new table must enable RLS in the same migration.**
 
 ## permissionService — full function inventory
 
