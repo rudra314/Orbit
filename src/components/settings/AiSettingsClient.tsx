@@ -3,17 +3,20 @@
 import { useState } from "react";
 import type { AiSettingsDto } from "@/services/settingsService";
 
+// `phase2: true` options are shown but disabled — the backend wires the cloud
+// providers (Anthropic, OpenRouter) and only enforces PM/LEAD approval today.
+// Offering the others would be dishonest. See documentation/automation.md.
 const AI_MODES = [
-  ["DISABLED", "Disabled"],
-  ["LOCAL_MODEL", "Local model"],
-  ["CLOUD_API", "Cloud API"],
-  ["OPENAI_COMPATIBLE", "OpenAI-compatible"],
+  ["DISABLED", "Disabled", false],
+  ["LOCAL_MODEL", "Local model — Phase 2", true],
+  ["CLOUD_API", "Cloud API", false],
+  ["OPENAI_COMPATIBLE", "OpenAI-compatible — Phase 2", true],
 ] as const;
 
 const APPROVAL_RULES = [
-  ["PM_APPROVAL", "PM only"],
-  ["PM_OR_LEAD_APPROVAL", "PM or Lead"],
-  ["ANY_REVIEWER", "Any reviewer"],
+  ["PM_APPROVAL", "PM only — Phase 2", true],
+  ["PM_OR_LEAD_APPROVAL", "PM or Lead", false],
+  ["ANY_REVIEWER", "Any reviewer — Phase 2", true],
 ] as const;
 
 const FEATURES = [
@@ -91,6 +94,12 @@ export function AiSettingsClient({
         </p>
       )}
 
+      <p className="rounded-md border border-border bg-muted/40 px-3 py-2 text-sm text-muted-foreground">
+        The AI provider and model are set for the whole deployment by the
+        server (Anthropic or OpenRouter). Per-project providers and custom
+        approval rules are coming in Phase 2.
+      </p>
+
       <div className="space-y-1.5">
         <label className={labelCls}>AI mode</label>
         <select
@@ -101,8 +110,8 @@ export function AiSettingsClient({
             setForm((p) => ({ ...p, aiMode: e.target.value as typeof p.aiMode }))
           }
         >
-          {AI_MODES.map(([v, l]) => (
-            <option key={v} value={v}>
+          {AI_MODES.map(([v, l, phase2]) => (
+            <option key={v} value={v} disabled={phase2}>
               {l}
             </option>
           ))}
@@ -149,8 +158,8 @@ export function AiSettingsClient({
                 }))
               }
             >
-              {APPROVAL_RULES.map(([v, l]) => (
-                <option key={v} value={v}>
+              {APPROVAL_RULES.map(([v, l, phase2]) => (
+                <option key={v} value={v} disabled={phase2}>
                   {l}
                 </option>
               ))}

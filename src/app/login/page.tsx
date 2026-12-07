@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { OrbitMark } from "@/components/OrbitMark";
@@ -24,35 +24,60 @@ function LoginForm() {
       ? "That sign-in link was invalid or expired. Try again."
       : "",
   );
+  // Seconds remaining before a resend is allowed.
+  const [cooldown, setCooldown] = useState(0);
+
+  useEffect(() => {
+    if (cooldown <= 0) return;
+    const id = setTimeout(() => setCooldown((c) => c - 1), 1000);
+    return () => clearTimeout(id);
+  }, [cooldown]);
+
+  // Sends the magic link. Returns true on success so callers can start the
+  // resend cooldown.
+  async function sendMagicLink() {
+    const supabase = createClient();
+    const { error } = await supabase.auth.signInWithOtp({
+      email,
+      options: { emailRedirectTo: `${location.origin}/auth/callback` },
+    });
+    if (error) {
+      setStatus("error");
+      setMessage(error.message);
+      return false;
+    }
+    return true;
+  }
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!email) return;
     setStatus("sending");
     setMessage("");
-
-    const supabase = createClient();
-    const { error } = await supabase.auth.signInWithOtp({
-      email,
-      options: { emailRedirectTo: `${location.origin}/auth/callback` },
-    });
-
-    if (error) {
-      setStatus("error");
-      setMessage(error.message);
-    } else {
+    if (await sendMagicLink()) {
       setStatus("sent");
+      setCooldown(30);
     }
+  }
+
+  async function handleResend() {
+    if (cooldown > 0) return;
+    if (await sendMagicLink()) setCooldown(30);
   }
 
   return (
     <main className="flex min-h-screen items-center justify-center bg-background px-4">
       <div className="w-full max-w-sm">
-        <div className="mb-8 flex items-center gap-2 text-primary">
-          <OrbitMark className="h-8 w-8" />
-          <span className="text-2xl font-semibold tracking-tight text-foreground">
-            Orbit
-          </span>
+        <div className="mb-8">
+          <div className="flex items-center gap-2 text-primary">
+            <OrbitMark className="h-8 w-8" />
+            <span className="text-2xl font-semibold tracking-tight text-foreground">
+              Orbit
+            </span>
+          </div>
+          <p className="mt-2 text-sm text-muted-foreground">
+            AI-native delivery management for Innominds project teams
+          </p>
         </div>
 
         {status === "sent" ? (
@@ -64,12 +89,24 @@ function LoginForm() {
               We sent a magic link to <strong>{email}</strong>. Click it to sign
               in.
             </p>
-            <button
-              onClick={() => setStatus("idle")}
-              className="mt-4 text-sm text-primary hover:underline"
-            >
-              Use a different email
-            </button>
+            <p className="mt-2 text-sm text-muted-foreground">
+              Check your spam folder if you don&apos;t see it within a minute.
+            </p>
+            <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
+              <button
+                onClick={handleResend}
+                disabled={cooldown > 0}
+                className="font-medium text-primary hover:underline disabled:text-muted-foreground disabled:no-underline"
+              >
+                {cooldown > 0 ? `Resend in ${cooldown}s` : "Didn't get it? Resend"}
+              </button>
+              <button
+                onClick={() => setStatus("idle")}
+                className="text-muted-foreground hover:text-foreground"
+              >
+                Use a different email
+              </button>
+            </div>
           </div>
         ) : (
           <form

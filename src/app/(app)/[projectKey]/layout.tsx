@@ -1,6 +1,7 @@
 import { notFound, redirect } from "next/navigation";
 import { getAuthedUser } from "@/lib/auth";
 import { projectService } from "@/services/projectService";
+import { permissionService } from "@/services/permissionService";
 import { pulseService } from "@/services/pulseService";
 import { Sidebar } from "@/components/app/Sidebar";
 import { Topbar } from "@/components/app/Topbar";
@@ -21,15 +22,17 @@ export default async function ProjectLayout({
   const project = await projectService.getByKey(projectKey, user.id);
   if (!project) notFound();
 
-  const [projects, pulseStatus] = await Promise.all([
+  const [projects, pulseStatus, member] = await Promise.all([
     projectService.listForUser(user.id),
     pulseService.getSidebarStatus(project.id, user.id),
+    permissionService.assertProjectMember(user.id, project.id),
   ]);
 
   return (
     <div className="flex h-screen overflow-hidden">
       <Sidebar
         currentKey={projectKey}
+        role={member.role}
         projects={projects.map((p) => ({
           key: p.key,
           name: p.name,

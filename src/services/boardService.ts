@@ -3,7 +3,9 @@ import { workflowRepository } from "@/repositories/workflowRepository";
 import { workItemRepository } from "@/repositories/workItemRepository";
 import { projectMemberRepository } from "@/repositories/projectMemberRepository";
 import { sprintRepository } from "@/repositories/sprintRepository";
+import { aiGenerationRepository } from "@/repositories/aiGenerationRepository";
 import { permissionService } from "@/services/permissionService";
+import { describeProvider } from "@/lib/llm/providerFactory";
 import type { BoardWorkItem } from "@/repositories/workItemRepository";
 
 export class NotFoundError extends Error {
@@ -71,7 +73,10 @@ export const boardService = {
       sprintRepository.listForProject(project.id),
     ]);
 
-    const member = await projectMemberRepository.find(project.id, userId);
+    const [member, aiConfig] = await Promise.all([
+      projectMemberRepository.find(project.id, userId),
+      aiGenerationRepository.getConfig(project.id),
+    ]);
 
     return {
       project: { id: project.id, key: project.key, name: project.name },
@@ -93,6 +98,9 @@ export const boardService = {
       sprints,
       currentUserId: userId,
       canEdit: member ? ["PM", "LEAD", "CONTRIBUTOR"].includes(member.role) : false,
+      canUseAi: member ? ["PM", "LEAD"].includes(member.role) : false,
+      aiEnabled: !!aiConfig && aiConfig.aiMode !== "DISABLED",
+      aiModelLabel: describeProvider().modelLabel,
     };
   },
 
